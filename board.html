@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missed-call text-back demo</title>
+<style>
+  :root {
+    --ink: #14202c; --soft: #566472; --line: #d3dbe2; --bg: #e8edf1; --panel: #fff;
+    --blue: #1c5bc7; --green: #14693f; --green-bg: #dcefe4; --orange: #a63f05; --orange-bg: #fce6d6;
+    --red: #9d231b; --red-bg: #f8e0dd;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { font-size: clamp(12px, 1.25vw, 30px); }
+  body {
+    height: 100vh; padding: 1.5rem 2rem 1.1rem; overflow: hidden;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.2rem;
+    background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; line-height: 1.4;
+  }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; }
+  #step { min-height: 1.4rem; font-size: .95rem; font-weight: 600; color: var(--blue); }
+  h1 { font-size: 2.05rem; line-height: 1.2; font-weight: 650; letter-spacing: -.015em; }
+  .clock { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .clock b { display: block; font-size: 1.7rem; font-weight: 650; }
+  .clock span { color: var(--soft); }
+  .jump b { animation: jump 1.1s ease; }
+
+  main { display: grid; grid-template-columns: 22.5rem 1.12fr 1fr; gap: 1.3rem; min-height: 0; }
+  ol { list-style: none; padding: 0; }
+
+  .phone {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden;
+    background: var(--panel); border: .5rem solid var(--ink); border-radius: 2.1rem;
+  }
+  .phone-top { padding: .9rem 1.1rem .7rem; text-align: center; border-bottom: 1px solid var(--line); font-size: .88rem; color: var(--soft); }
+  .phone-top b { display: block; font-size: 1.05rem; color: var(--ink); }
+  #thread { padding: .9rem .9rem .4rem; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: .55rem; }
+  #thread li { flex: none; }
+  .bubble { width: fit-content; max-width: 88%; padding: .55rem .85rem; border-radius: 1.1rem; white-space: pre-line; overflow-wrap: anywhere; font-size: .98rem; }
+  .out { background: #e6ebf0; border-bottom-left-radius: .3rem; }
+  .in { margin-left: auto; background: var(--blue); color: #fff; border-bottom-right-radius: .3rem; }
+  .call { margin: 0 auto; color: var(--soft); font-size: .88rem; padding: .2rem 0; }
+  form { display: flex; gap: .5rem; padding: .7rem .8rem .9rem; border-top: 1px solid var(--line); }
+  input { flex: 1; min-width: 0; padding: .55rem .9rem; font: inherit; color: inherit; border: 1px solid #b7c2cc; border-radius: 1.5rem; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  button { padding: .5rem 1rem; font: inherit; font-weight: 600; color: #fff; background: var(--blue); border: 0; border-radius: 1.5rem; }
+
+  .panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: .8rem; padding: 1.05rem 1.2rem .6rem; }
+  .side { display: grid; grid-template-rows: 1.55fr 1fr; gap: 1.3rem; min-height: 0; }
+  h2 { font-size: 1.1rem; font-weight: 650; margin-bottom: .35rem; }
+  .panel li { padding: .55rem 0; border-top: 1px solid var(--line); }
+  .panel li:first-child { border-top: 0; }
+  .empty { color: var(--soft); padding: .55rem 0; }
+  .panel ol:not(:empty) + .empty { display: none; }
+  small { display: block; font-size: .88rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+  .event { display: grid; grid-template-columns: .7rem 1fr auto; column-gap: .7rem; align-items: baseline; }
+  .event::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: #93a1ae; }
+  .event.call-event::before { background: var(--ink); }
+  .event.text::before { background: var(--blue); }
+  .event.booked::before { background: var(--green); }
+  .event.urgent::before { background: #d9590f; }
+  .event.stop::before { background: #c4342a; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
+  .chip { flex: none; padding: .2rem .65rem; border-radius: .4rem; font-size: .88rem; font-weight: 600; }
+  .waiting { background: #e6ebf0; color: #3c4a57; }
+  .sent { background: var(--green-bg); color: var(--green); }
+  .stopped, .failed { background: var(--red-bg); color: var(--red); }
+  .hot { background: var(--orange-bg); color: var(--orange); }
+
+  footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .92rem; color: var(--soft); }
+  #controls { display: flex; flex: none; gap: .6rem; }
+  #controls[hidden] { display: none; }
+  #controls button { padding: .4rem .9rem; color: var(--blue); background: var(--panel); border: 1px solid #b7c2cc; cursor: pointer; }
+  #card { position: fixed; inset: 0; display: grid; place-content: center; gap: .8rem; padding: 4rem; text-align: center; color: #fff; background: var(--ink); transition: opacity .45s ease; }
+  #card[hidden] { display: grid; opacity: 0; pointer-events: none; }
+  #card strong { font-size: 3.1rem; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; }
+  #card p { font-size: 1.35rem; color: #c3ced8; white-space: pre-line; }
+
+  .new { animation: arrive .35s ease; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(.6rem); } }
+  @keyframes jump { 0%, 60% { color: var(--blue); } }
+  @media (prefers-reduced-motion: reduce) { .new, .jump b { animation: none; } #card { transition: none; } }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <p id="step">Press Miss a call, then answer as the customer. ZIP codes 30305 to 30309 are in the area.</p>
+      <h1 id="caption">Missed-call text-back, booking and follow-up</h1>
+    </div>
+    <div class="clock" id="clock"><b id="time"></b><span id="day"></span></div>
+  </header>
+  <main>
+    <section class="phone" aria-label="Customer's phone">
+      <div class="phone-top">Customer's phone<b id="who"></b></div>
+      <ol id="thread"></ol>
+      <form id="compose">
+        <input id="text" aria-label="Text message" placeholder="Text message" autocomplete="off">
+        <button>Send</button>
+      </form>
+    </section>
+    <section class="panel"><h2>What the system did</h2><ol id="events"></ol><p class="empty">Nothing yet</p></section>
+    <div class="side">
+      <section class="panel"><h2>Scheduled texts</h2><ol id="scheduled"></ol><p class="empty">Nothing scheduled</p></section>
+      <section class="panel"><h2>Booked visits</h2><ol id="visits"></ol><p class="empty">No visits yet</p></section>
+    </div>
+  </main>
+  <footer>
+    <span>Working demo with test numbers. Texts go to a local stand-in for Twilio, and the clock skips ahead.</span>
+    <div id="controls">
+      <button data-do="call">Miss a call</button>
+      <button data-do="quote">Send a quote</button>
+      <button data-do="skip">Skip ahead</button>
+      <button data-do="customer">New customer</button>
+    </div>
+  </footer>
+  <div id="card" hidden><strong></strong><p></p></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const post = (path, data) => fetch(path, { method: 'POST', body: JSON.stringify(data ?? {}) });
+  const NAMES = { quote: 'Quote follow-up', reminder: 'Visit reminder' };
+  let phone = '+14045550142';
+  let busy = false;
+
+  /** Updates a list in place, so only new rows animate. */
+  function sync(list, items, html) {
+    const old = new Map([...list.children].map((node) => [node.dataset.key, node]));
+    items.forEach(({ key, ...item }, i) => {
+      let node = old.get(String(key));
+      if (!node) {
+        node = document.createElement('li');
+        node.dataset.key = key;
+        node.className = 'new';
+      }
+      old.delete(String(key));
+      const markup = html(item);
+      if (node.markup !== markup) node.innerHTML = node.markup = markup;
+      if (list.children[i] !== node) list.insertBefore(node, list.children[i] ?? null);
+    });
+    old.forEach((node) => node.remove());
+  }
+
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try {
+      const asked = phone;
+      const s = await (await fetch(`/state?phone=${encodeURIComponent(asked)}`)).json();
+      if (asked !== phone) return;
+      if ($('day').textContent && ($('day').textContent !== s.clock.day || Math.abs(minutes(s.clock.time) - minutes($('time').textContent)) > 2)) {
+        $('clock').classList.remove('jump');
+        void $('clock').offsetWidth;
+        $('clock').classList.add('jump');
+      }
+      $('time').textContent = s.clock.time;
+      $('day').textContent = s.clock.day;
+      sync($('thread'), s.thread.map((m) => ({ ...m, key: `${phone}${m.side}${m.id}` })), (m) => m.side === 'call'
+        ? '<div class="call">Called. No answer</div>'
+        : `<div class="bubble ${m.side}">${esc(m.body)}</div>`);
+      sync($('events'), s.events.map((e) => ({ ...e, key: e.id })), (e) =>
+        `<div class="event ${e.type === 'call' ? 'call-event' : e.type}"><div>${esc(e.text)}<small>${esc(e.who)}</small></div><small>${e.time}</small></div>`);
+      sync($('scheduled'), s.scheduled.map((t) => ({ ...t, key: t.id })), (t) => {
+        const label = t.status[0].toUpperCase() + t.status.slice(1);
+        const why = t.status === 'stopped' ? `, ${esc(t.reason)}` : '';
+        return `<div class="row"><div>${NAMES[t.kind]}<small>${t.when}${why}</small></div><span class="chip ${t.status}">${label}</span></div>`;
+      });
+      sync($('visits'), s.visits.map((v) => ({ ...v, key: v.slot_at })), (v) =>
+        `<div class="row"><div>${v.when}<small>${esc(v.need)}</small></div>${v.urgent ? '<span class="chip hot">Urgent</span>' : ''}</div>`);
+    } finally {
+      busy = false;
+    }
+  }
+
+  const minutes = (label) => {
+    const [, h, m, half] = label.match(/(\d+):(\d+) (AM|PM)/) ?? [0, 0, 0, 'AM'];
+    return (h % 12) * 60 + Number(m) + (half === 'PM' ? 720 : 0);
+  };
+
+  window.demo = {
+    show(next) {
+      phone = next;
+      $('who').textContent = next.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3');
+      return refresh();
+    },
+    caption(step, text) {
+      $('step').textContent = step;
+      const title = $('caption');
+      title.textContent = text;
+      title.classList.remove('new');
+      void title.offsetWidth;
+      title.classList.add('new');
+    },
+    card(title, text) {
+      $('card').hidden = !title;
+      if (title) {
+        $('card').querySelector('strong').textContent = title;
+        $('card').querySelector('p').textContent = text;
+      }
+    },
+    call: () => post('/customer', { phone }),
+    quote: (details) => post('/quote', { phone, ...details }),
+    skip: () => post('/skip'),
+  };
+
+  $('compose').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = $('text').value.trim();
+    if (!text) return;
+    $('text').value = '';
+    post('/customer', { phone, text });
+  });
+
+  const hint = $('step').textContent;
+  let line = 42;
+  const controls = {
+    call: demo.call,
+    quote: () => demo.quote({ name: 'Sam', job: 'water heater', amount: '$1,850' }),
+    async skip() {
+      const { skipped } = await (await demo.skip()).json();
+      $('step').textContent = skipped ? hint : 'Nothing is scheduled yet, so there is nothing to skip to.';
+    },
+    customer() {
+      line = line === 99 ? 12 : line + 1;
+      return demo.show(`+140455501${line}`);
+    },
+  };
+  $('controls').addEventListener('click', (event) => controls[event.target.dataset.do]?.());
+
+  demo.show(phone);
+  setInterval(refresh, 200);
+</script>
+</body>
+</html>
