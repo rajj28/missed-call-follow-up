@@ -2,9 +2,9 @@
 
 For businesses that visit their customers, such as heating, plumbing and electrical companies. When nobody picks up a call, the caller gets a text, and the conversation carries on until a visit is booked. Quotes that get no answer are followed up automatically.
 
-![A missed call turns into a text conversation and a booked visit](demo.gif)
+https://github.com/user-attachments/assets/22dc6b3d-fb4b-41e3-8555-d52a464a7b04
 
-[Watch the video](https://github.com/user-attachments/assets/22dc6b3d-fb4b-41e3-8555-d52a464a7b04) (56 seconds). It uses test numbers and a made-up business.
+The video runs for 56 seconds and uses test numbers and a made-up business.
 
 ## What it does
 
