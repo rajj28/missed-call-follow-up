@@ -4,7 +4,7 @@ For businesses that visit their customers, such as heating, plumbing and electri
 
 ![A missed call turns into a text conversation and a booked visit](demo.gif)
 
-[Watch the video](missed-call-follow-up-demo.mp4) (56 seconds). It uses test numbers and a made-up business.
+[Watch the video](https://github.com/user-attachments/assets/22dc6b3d-fb4b-41e3-8555-d52a464a7b04) (56 seconds). It uses test numbers and a made-up business.
 
 ## What it does
 
